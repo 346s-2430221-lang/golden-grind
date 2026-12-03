@@ -31,7 +31,7 @@ function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
   const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory})=>({id,name,x,z,gold,inventory}));
-  const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price})=>({id,sellerId,sellerName,item,qty,price,itemName:catalog[item].name}));
+  const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt})=>({id,type,x,z,ready:Date.now()>=readyAt}));
   broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,catalog});
 }

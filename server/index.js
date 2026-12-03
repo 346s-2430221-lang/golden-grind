@@ -67,6 +67,7 @@ wss.on("connection",(socket)=>{
       tell(player,`${catalog[node.type].name} ${qty}개를 채집했어!`); snapshot();
     }
     if(data.type==="shop"){
+      if(Math.hypot(player.x-12,player.z)>6){tell(player,"마을 상인 가까이에서 거래해야 해.",false);return}
       const item=String(data.item||""); const action=data.action;
       const entry=catalog[item]; const qty=Math.floor(Number(data.qty));
       if(!entry||!Number.isInteger(qty)||qty<1||qty>99){tell(player,"거래 수량을 확인해 줘.",false);return}
@@ -103,7 +104,7 @@ wss.on("connection",(socket)=>{
     }
   });
   socket.on("close",()=>{
-    if(player){players.delete(id);broadcast({type:"notice",text:`${player.name}님이 월드를 떠났습니다.`});snapshot()}
+    if(player){players.delete(id);for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:`${player.name}님이 월드를 떠났습니다.`});snapshot()}
   });
 });
 setInterval(snapshot,1000);

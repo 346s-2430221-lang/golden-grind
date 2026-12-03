@@ -2,6 +2,8 @@ import express from "express";
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { randomUUID } from "node:crypto";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join as joinPath } from "node:path";
 
 const app = express();
 const server = createServer(app);
@@ -9,6 +11,12 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 const PORT = Number(process.env.PORT || 3001);
 const players = new Map();
 const listings = new Map();
+const parties = new Map();
+const invitations = new Map();
+const savePath = joinPath(process.cwd(),"data","characters.json");
+let savedCharacters = {};
+let saveTimer = null;
+let dungeon = {active:false,partyId:null,floor:0};
 const monsters = [
   {id:"slime-1",type:"slime",name:"초원 슬라임",level:1,x:17,z:-14,maxHp:45,hp:45,reward:18,drop:"slime_core",dropChance:.65,respawnMs:15000,respawnAt:0},
   {id:"slime-2",type:"slime",name:"초원 슬라임",level:1,x:23,z:-19,maxHp:45,hp:45,reward:18,drop:"slime_core",dropChance:.65,respawnMs:15000,respawnAt:0},
@@ -59,6 +67,17 @@ const nodes = [
   { id:"g1", type:"gold", x:-36, z:0, requiredPickaxe:"iron", readyAt:0 },
   { id:"x1", type:"crystal", x:-41, z:3, requiredPickaxe:"gold", readyAt:0 }
 ];
+async function loadCharacters(){try{savedCharacters=JSON.parse(await readFile(savePath,"utf8"));}catch{savedCharacters={};}}
+function scheduleSave(){
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  try{
+   await mkdir(joinPath(process.cwd(),"data"),{recursive:true});
+   for(const p of players.values())savedCharacters[p.saveKey]={name:p.name,gold:p.gold,inventory:p.inventory,pickaxe:p.pickaxe,weapon:p.weapon,weaponLevel:p.weaponLevel,classId:p.classId,armor:p.armor,hp:p.hp,maxHp:p.maxHp,kills:p.kills||0};
+   await writeFile(savePath,JSON.stringify(savedCharacters,null,2));
+  }catch(error){console.error("Character save failed:",error.message);}
+ },250);
+}
 app.get("/health", (_req, res) => res.json({ ok:true, service:"golden-grind", online:players.size, listings:listings.size }));
 app.use(express.static("dist"));
 function send(socket, payload) { if (socket.readyState === 1) socket.send(JSON.stringify(payload)); }

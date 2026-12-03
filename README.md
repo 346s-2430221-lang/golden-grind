@@ -2,12 +2,15 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
-## Alpha 0.3 features
+## Alpha 0.4 features
 - Three.js 3D frontier village and multiplayer movement
 - Nickname entry, world chat, online count and gold leaderboard
 - Mine: copper, iron, gold ore and crystal gathering; nodes regenerate after 12 seconds
 - NPC shop: buy and sell gathered materials in quantities from 1 to 99
 - Player marketplace: list items, cancel your own listings, buy other players' listings
+- Pickaxe progression: wooden, copper, iron and gold tiers
+- Blacksmith crafting with material and gold recipes
+- Higher-tier ore veins require the matching pickaxe tier
 - Marketplace limits: up to 5 active listings per player; listing prices are capped at 100,000G
 - Game currency is virtual only
 

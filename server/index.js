@@ -69,6 +69,7 @@ const nodes = [
   { id:"x1", type:"crystal", x:-41, z:3, requiredPickaxe:"gold", readyAt:0 }
 ];
 async function loadCharacters(){try{savedCharacters=JSON.parse(await readFile(savePath,"utf8"));}catch{savedCharacters={};}}
+await loadCharacters();
 function scheduleSave(){
  clearTimeout(saveTimer);
  saveTimer=setTimeout(async()=>{
@@ -270,7 +271,7 @@ wss.on("connection",(socket)=>{
     }
   });
   socket.on("close",()=>{
-    if(player){savedCharacters[player.saveKey]={name:player.name,gold:player.gold,inventory:player.inventory,pickaxe:player.pickaxe,weapon:player.weapon,weaponLevel:player.weaponLevel,classId:player.classId,armor:player.armor,hp:player.hp,maxHp:player.maxHp,kills:player.kills||0};scheduleSave();players.delete(id);const party=partyFor(player);if(party){party.members=party.members.filter(v=>v!==id);if(!party.members.length)parties.delete(party.id);else if(party.leaderId===id)party.leaderId=party.members[0];}for(const [partyId,invite] of invitations)if(invite.to===id)invitations.delete(partyId);for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:player.name+"님이 월드를 떠났습니다."});snapshot()}
+    if(player){savedCharacters[player.saveKey]={name:player.name,gold:player.gold,inventory:player.inventory,pickaxe:player.pickaxe,weapon:player.weapon,weaponLevel:player.weaponLevel,classId:player.classId,armor:player.armor,hp:player.hp,maxHp:player.maxHp,kills:player.kills||0};scheduleSave();players.delete(id);const party=partyFor(player);if(party){party.members=party.members.filter(v=>v!==id);if(!party.members.length)parties.delete(party.id);else if(party.leaderId===id)party.leaderId=party.members[0];}for(const [partyId,invite] of invitations)if(invite.to===id)invitations.delete(partyId);if(dungeon.active&&dungeon.partyId===player.partyId&&!parties.has(player.partyId)){for(let i=monsters.length-1;i>=0;i--)if(monsters[i].dungeon&&monsters[i].partyId===player.partyId)monsters.splice(i,1);dungeon={active:false,partyId:null,floor:0};}for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:player.name+"님이 월드를 떠났습니다."});snapshot()}
   });
 });
 setInterval(()=>{
@@ -297,5 +298,4 @@ setInterval(()=>{
   }
 },500);
 setInterval(snapshot,1000);
-await loadCharacters();
 server.listen(PORT,"0.0.0.0",()=>console.log(`GOLDEN GRIND server listening on ${PORT}`));

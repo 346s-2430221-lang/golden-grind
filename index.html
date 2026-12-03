@@ -11,7 +11,7 @@
       <div id="game"></div>
       <section class="hud">
         <header class="topbar">
-          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.3</small></div></div>
+          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.4</small></div></div>
           <div class="stats"><span>🪙 <b id="gold">100</b></span><span>👥 <b id="online">1</b></span></div>
         </header>
         <nav class="game-nav">
@@ -19,6 +19,7 @@
           <button data-panel="shop-panel">🏪 NPC 상점</button>
           <button data-panel="market-panel">🤝 유저 상점</button>
           <button data-panel="bag-panel">🎒 가방</button>
+          <button data-panel="craft-panel">🔨 대장간</button>
         </nav>
         <aside class="leaderboard panel"><h2>🏆 모험가 순위</h2><ol id="ranking"><li>불러오는 중...</li></ol></aside>
         <section id="mine-panel" class="econ-panel panel hidden">
@@ -34,10 +35,11 @@
           <form id="list-form" class="trade-form">
             <select id="list-item"><option value="copper">구리 광석</option><option value="iron">철 광석</option><option value="gold">금 광석</option><option value="crystal">수정</option></select>
             <input id="list-qty" type="number" min="1" max="99" value="1" aria-label="등록 수량"/>
-            <input id="list-price" type="number" min="1" max="1000000" value="30" aria-label="판매 가격"/>
+            <input id="list-price" type="number" min="1" max="100000" value="30" aria-label="판매 가격"/>
             <button>상품 등록</button>
           </form><p id="market-summary" class="muted">전체 0개 상품 · 내 상품 0/5개</p><div id="market-list"></div>
         </section>
+        <section id="craft-panel" class="econ-panel panel hidden"><h2>🔨 대장간</h2><p class="muted">광장 북쪽 대장간에서 다음 단계 곡괭이를 제작해. 순서대로 강화해야 해!</p><div id="craft-items"></div></section>
         <section id="bag-panel" class="econ-panel panel hidden"><h2>🎒 내 가방</h2><div id="inventory"></div></section>
         <div id="toast" class="toast"></div>
         <section class="chat panel"><div class="chat-title">월드 채팅</div><div id="messages" class="messages"><p class="system">GOLDEN GRIND에 오신 것을 환영합니다!</p></div><form id="chat-form"><input id="chat-input" maxlength="180" placeholder="메시지 입력..." autocomplete="off"/><button>전송</button></form></section>

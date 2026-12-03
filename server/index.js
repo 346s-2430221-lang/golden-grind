@@ -9,11 +9,21 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 const PORT = Number(process.env.PORT || 3001);
 const players = new Map();
 const listings = new Map();
+const monsters = [
+  {id:"slime-1",type:"slime",name:"초원 슬라임",level:1,x:17,z:-14,maxHp:45,hp:45,reward:18,drop:"slime_core",dropChance:.65,respawnMs:15000,respawnAt:0},
+  {id:"slime-2",type:"slime",name:"초원 슬라임",level:1,x:23,z:-19,maxHp:45,hp:45,reward:18,drop:"slime_core",dropChance:.65,respawnMs:15000,respawnAt:0},
+  {id:"wolf-1",type:"wolf",name:"숲 늑대",level:3,x:30,z:8,maxHp:100,hp:100,reward:45,drop:"wolf_pelt",dropChance:.55,respawnMs:22000,respawnAt:0},
+  {id:"wolf-2",type:"wolf",name:"숲 늑대",level:3,x:37,z:13,maxHp:100,hp:100,reward:45,drop:"wolf_pelt",dropChance:.55,respawnMs:22000,respawnAt:0},
+  {id:"golem-1",type:"golem",name:"바위 골렘",level:6,x:-5,z:-32,maxHp:240,hp:240,reward:110,drop:"golem_shard",dropChance:.45,respawnMs:35000,respawnAt:0}
+];
 const catalog = {
   copper: { name: "구리 광석", buy: 18, sell: 8 },
   iron: { name: "철 광석", buy: 45, sell: 22 },
   gold: { name: "금 광석", buy: 110, sell: 55 },
-  crystal: { name: "수정", buy: 240, sell: 120 }
+  crystal: { name: "수정", buy: 240, sell: 120 },
+  slime_core: { name:"슬라임 핵", buy:70, sell:35 },
+  wolf_pelt: { name:"늑대 가죽", buy:130, sell:65 },
+  golem_shard: { name:"골렘 파편", buy:260, sell:130 }
 };
 const pickaxes = {
   wood: { name:"나무 곡괭이", tier:0, recipe:{}, gold:0 },
@@ -39,7 +49,10 @@ function snapshot() {
   const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe})=>({id,name,x,z,gold,inventory,pickaxe}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
-  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,catalog,pickaxes});
+  const now=Date.now();
+  for(const m of monsters)if(m.hp<=0&&now>=m.respawnAt){m.hp=m.maxHp;}
+  const publicMonsters=monsters.map(({id,type,name,level,x,z,maxHp,hp})=>({id,type,name,level,x,z,maxHp,hp,alive:hp>0}));
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes});
 }
 function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
 wss.on("connection",(socket)=>{
@@ -49,7 +62,7 @@ wss.on("connection",(socket)=>{
     if(!data||typeof data.type!=="string")return;
     if(data.type==="join"&&!player){
       const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
-      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",socket,lastMine:0};
+      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",socket,lastMine:0,lastAttack:0,kills:0};
       players.set(id,player); send(socket,{type:"welcome",id});
       broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
     }
@@ -61,6 +74,17 @@ wss.on("connection",(socket)=>{
     if(data.type==="chat"){
       const text=String(data.text||"").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,180);
       if(text)broadcast({type:"chat",name:player.name,text});
+    }
+    if(data.type==="attack"){
+      const now=Date.now();
+      if(now-player.lastAttack<750){tell(player,"공격은 잠깐 쉬었다가 다시 할 수 있어.",false);return}
+      const monster=monsters.find(m=>m.id===String(data.monsterId||""));
+      if(!monster||monster.hp<=0){tell(player,"그 몬스터는 지금 공격할 수 없어.",false);return}
+      if(distance(player,monster)>5){tell(player,"몬스터에게 더 가까이 다가가야 해.",false);return}
+      player.lastAttack=now;monster.hp=Math.max(0,monster.hp-25);
+      if(monster.hp<=0){player.gold+=monster.reward;player.kills=(player.kills||0)+1;let dropText="";if(Math.random()<monster.dropChance){addItem(player,monster.drop,1);dropText=` ${catalog[monster.drop].name} 획득!`;}monster.respawnAt=now+monster.respawnMs;tell(player,`${monster.name} 처치! +${monster.reward}G.${dropText}`);}
+      else tell(player,`${monster.name} 공격! 남은 체력 ${monster.hp}/${monster.maxHp}`);
+      snapshot();return;
     }
     if(data.type==="mine"){
       const now=Date.now();

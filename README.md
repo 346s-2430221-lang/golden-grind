@@ -2,6 +2,14 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
+## Alpha 0.8 features
+- Nickname-keyed character save file at data/characters.json; saves gold, inventory, equipment, class, health and kills
+- Party creation, invitations, acceptance and leaving; maximum five members
+- Party dungeon entrance at X:0, Z:-50; leader starts the run when all members are nearby
+- Two-stage shared dungeon: floor-one guards followed by the Abyss Warden boss
+- Dungeon boss has three health-based combat phases; a clear rewards each member with 500G and a dungeon seal
+- Dungeon enemies only target members of the party running that dungeon
+
 ## Alpha 0.7 features
 - Four selectable classes with distinct damage and health stats
 - Craftable leather, iron and crystal armor; armor reduces incoming monster damage
@@ -41,5 +49,5 @@
 4. Open the Vite URL shown in the terminal.
 
 ## Current prototype limitations
-Monster AI has no pathfinding around buildings or boss phases yet. Character data is still held in server memory and resets on restart.
+Monster AI has no pathfinding around buildings. Character saves use a local JSON file keyed by nickname and are not account-secure; ephemeral hosting filesystems may reset on redeploy. A production account/database service is needed for reliable long-term saves.
 Player gold, inventory, and market listings are held in server memory and reset when the server restarts. Listings are removed when their seller disconnects. A persistent database and account system are future work.

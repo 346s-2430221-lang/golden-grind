@@ -114,6 +114,35 @@ wss.on("connection",(socket)=>{
       broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`});tell(player,prior?"저장된 캐릭터를 불러왔어!":"새 캐릭터가 생성됐어. 닉네임으로 저장돼.");snapshot();scheduleSave();return;
     }
     if(!player)return;
+    if(data.type==="partyCreate"){
+      if(player.partyId){tell(player,"이미 파티에 속해 있어.",false);return}
+      const party={id:randomUUID(),leaderId:id,members:[id]};parties.set(party.id,party);player.partyId=party.id;tell(player,"파티를 만들었어! 최대 5명까지 초대할 수 있어.");snapshot();return;
+    }
+    if(data.type==="partyInvite"){
+      const party=partyFor(player);const target=[...players.values()].find(p=>p.name.toLocaleLowerCase("ko-KR")===String(data.name||"").trim().toLocaleLowerCase("ko-KR"));
+      if(!party||party.leaderId!==id){tell(player,"파티장만 초대할 수 있어.",false);return}
+      if(party.members.length>=5||!target||target.id===id||target.partyId){tell(player,"초대할 수 없는 플레이어야. 최대 5명이야.",false);return}
+      invitations.set(party.id,{to:target.id,fromName:player.name});tell(player,target.name+"님에게 초대했어.");tell(target,player.name+"님이 파티에 초대했어! 패널에서 수락해.");snapshot();return;
+    }
+    if(data.type==="partyAccept"){
+      const invite=[...invitations.entries()].find(([,v])=>v.to===id);if(!invite||player.partyId){tell(player,"받을 수 있는 초대가 없어.",false);return}
+      const party=parties.get(invite[0]);invitations.delete(invite[0]);
+      if(!party||party.members.length>=5){tell(player,"파티가 해산됐거나 가득 찼어.",false);return}
+      party.members.push(id);player.partyId=party.id;tell(player,"파티에 참가했어!");snapshot();return;
+    }
+    if(data.type==="partyLeave"){
+      const party=partyFor(player);if(!party){tell(player,"현재 파티가 없어.",false);return}
+      if(dungeon.active&&dungeon.partyId===party.id){tell(player,"던전 진행 중에는 파티를 나갈 수 없어.",false);return}
+      party.members=party.members.filter(v=>v!==id);player.partyId=null;if(!party.members.length)parties.delete(party.id);else if(party.leaderId===id)party.leaderId=party.members[0];tell(player,"파티에서 나왔어.");snapshot();return;
+    }
+    if(data.type==="dungeonStart"){
+      const party=partyFor(player);if(!party||party.leaderId!==id){tell(player,"파티장만 던전을 시작할 수 있어.",false);return}
+      if(dungeon.active){tell(player,"다른 파티가 던전을 진행 중이야.",false);return}
+      const members=party.members.map(v=>players.get(v)).filter(Boolean);
+      if(members.length!==party.members.length||members.some(v=>distance(v,{x:0,z:-50})>9)){tell(player,"파티원 모두 입구 X:0, Z:-50 근처에 모여야 해.",false);return}
+      dungeon={active:true,partyId:party.id,floor:1};for(const member of members){member.x=50;member.z=48;}
+      spawnDungeonWave(party.id);for(const member of members)tell(member,"던전 1층 시작! 감시병을 처치해.");snapshot();return;
+    }
     if(data.type==="move"){
       const x=Number(data.x),z=Number(data.z);
       if(Number.isFinite(x)&&Number.isFinite(z)){player.x=Math.max(-70,Math.min(70,x));player.z=Math.max(-70,Math.min(70,z))}

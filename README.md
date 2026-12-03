@@ -2,6 +2,12 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
+## Alpha 0.7 features
+- Four selectable classes with distinct damage and health stats
+- Craftable leather, iron and crystal armor; armor reduces incoming monster damage
+- Server-side monster pursuit AI with different movement speeds and attack ranges
+- Ancient Flame Dragon world boss with 1,400 HP, stronger attacks, 1,800G reward and dragon-scale drops
+
 ## Alpha 0.6 features
 - Four weapon tiers: training sword, copper sword, iron sword and crystal blade
 - Weapon crafting uses materials and gold at the blacksmith
@@ -35,4 +41,5 @@
 4. Open the Vite URL shown in the terminal.
 
 ## Current prototype limitations
+Monster AI has no pathfinding around buildings or boss phases yet. Character data is still held in server memory and resets on restart.
 Player gold, inventory, and market listings are held in server memory and reset when the server restarts. Listings are removed when their seller disconnects. A persistent database and account system are future work.

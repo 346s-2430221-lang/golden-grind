@@ -11,7 +11,7 @@
       <div id="game"></div>
       <section class="hud">
         <header class="topbar">
-          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.7</small></div></div>
+          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.8</small></div></div>
           <div class="stats"><span>🪙 <b id="gold">100</b></span><span>👥 <b id="online">1</b></span></div>
         </header>
         <nav class="game-nav">
@@ -20,7 +20,7 @@
           <button data-panel="shop-panel">🏪 NPC 상점</button>
           <button data-panel="market-panel">🤝 유저 상점</button>
           <button data-panel="bag-panel">🎒 가방</button>
-          <button data-panel="craft-panel">🔨 대장간</button>
+          <button data-panel="craft-panel">🔨 대장간</button><button data-panel="party-panel">👥 파티·던전</button>
         </nav>
         <aside class="leaderboard panel"><h2>🏆 모험가 순위</h2><ol id="ranking"><li>불러오는 중...</li></ol></aside>
         <section id="hunt-panel" class="econ-panel panel hidden"><h2>⚔️ 사냥터</h2><p class="muted">몬스터 가까이에서 Space 키 또는 공격 버튼을 눌러 전투해! 처치하면 골드와 전리품을 얻을 수 있어.</p><div id="monster-list"></div></section>
@@ -42,12 +42,12 @@
           </form><p id="market-summary" class="muted">전체 0개 상품 · 내 상품 0/5개</p><div id="market-list"></div>
         </section>
         <section id="craft-panel" class="econ-panel panel hidden"><h2>🔨 대장간</h2><p class="muted">곡괭이와 무기를 제작하고 무기를 최대 +5까지 강화할 수 있어. 대장간 근처에서 이용해!</p><div id="craft-items"></div><h3>⚔️ 무기 제작</h3><div id="weapon-info" class="bag-row">무기 정보를 불러오는 중...</div><div id="weapon-craft"></div><h3>🛡️ 방어구 제작</h3><div id="class-info" class="bag-row">직업과 방어구 정보</div><div id="armor-craft"></div><button id="weapon-upgrade" style="width:100%;margin-top:10px">무기 강화</button></section>
-        <section id="bag-panel" class="econ-panel panel hidden"><h2>🎒 내 가방</h2><div id="inventory"></div></section>
+        <section id="party-panel" class="econ-panel panel hidden"><h2>👥 파티와 던전</h2><p class="muted">최대 5명이 파티를 맺고 던전을 공략해!</p><div id="party-status" class="bag-row">파티 정보를 불러오는 중...</div><button id="party-create">파티 만들기</button><div class="shop-row"><select id="party-target" aria-label="초대할 플레이어"></select><button id="party-invite">초대</button></div><div id="party-invites"></div><button id="party-leave">파티 나가기</button><hr/><h3>🏰 심연 던전</h3><p id="dungeon-status" class="muted">던전 입구 X:0 / Z:-50</p><p class="muted">파티원 모두 입구 근처에 모인 뒤 파티장이 시작해. 1층 감시병을 처치하면 2층 보스가 나타나!</p><button id="dungeon-start">파티 던전 시작</button></section><section id="bag-panel" class="econ-panel panel hidden"><h2>🎒 내 가방</h2><div id="inventory"></div></section>
         <div id="toast" class="toast"></div>
         <section class="chat panel"><div class="chat-title">월드 채팅</div><div id="messages" class="messages"><p class="system">GOLDEN GRIND에 오신 것을 환영합니다!</p></div><form id="chat-form"><input id="chat-input" maxlength="180" placeholder="메시지 입력..." autocomplete="off"/><button>전송</button></form></section>
         <div class="help">WASD 이동 · 마우스 시점 · Space 공격 · Enter 채팅</div>
       </section>
-      <div id="name-screen" class="modal"><div class="modal-card"><div class="emblem">G</div><h1>GOLDEN GRIND</h1><p>새로운 모험이 시작됩니다.</p><form id="join-form"><input id="nickname" maxlength="16" minlength="2" placeholder="모험가 닉네임" required/><label for="class-choice">시작 직업</label><select id="class-choice"><option value="warrior">전사 · 공격력 +15%</option><option value="ranger">궁수 · 균형형</option><option value="mage">마법사 · 공격력 +30%, 체력 낮음</option><option value="guardian">수호자 · 높은 체력</option></select><button>월드 입장</button></form><small>ALPHA 0.7 · 게임 내 가상 재화만 사용</small></div></div>
+      <div id="name-screen" class="modal"><div class="modal-card"><div class="emblem">G</div><h1>GOLDEN GRIND</h1><p>새로운 모험이 시작됩니다.</p><form id="join-form"><input id="nickname" maxlength="16" minlength="2" placeholder="모험가 닉네임" required/><label for="class-choice">시작 직업</label><select id="class-choice"><option value="warrior">전사 · 공격력 +15%</option><option value="ranger">궁수 · 균형형</option><option value="mage">마법사 · 공격력 +30%, 체력 낮음</option><option value="guardian">수호자 · 높은 체력</option></select><button>월드 입장</button></form><small>ALPHA 0.8 · 게임 내 가상 재화만 사용</small></div></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

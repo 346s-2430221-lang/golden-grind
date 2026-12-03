@@ -90,6 +90,7 @@ function spawnDungeonWave(partyId){monsters.push({id:"dungeon-"+partyId+"-a",typ
 function spawnDungeonBoss(partyId){monsters.push({id:"dungeon-"+partyId+"-boss",type:"dungeonBoss",name:"심연의 파수꾼",level:15,x:51,z:61,maxHp:2200,hp:2200,reward:0,drop:"dungeon_token",dropChance:0,respawnMs:0,respawnAt:0,dungeon:true,partyId,lastHit:0,phase:1});}
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
+  scheduleSave();
   const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills,classId,armor,partyId})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0,classId,armor,partyId}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
@@ -269,7 +270,7 @@ wss.on("connection",(socket)=>{
     }
   });
   socket.on("close",()=>{
-    if(player){players.delete(id);for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:`${player.name}님이 월드를 떠났습니다.`});snapshot()}
+    if(player){savedCharacters[player.saveKey]={name:player.name,gold:player.gold,inventory:player.inventory,pickaxe:player.pickaxe,weapon:player.weapon,weaponLevel:player.weaponLevel,classId:player.classId,armor:player.armor,hp:player.hp,maxHp:player.maxHp,kills:player.kills||0};scheduleSave();players.delete(id);const party=partyFor(player);if(party){party.members=party.members.filter(v=>v!==id);if(!party.members.length)parties.delete(party.id);else if(party.leaderId===id)party.leaderId=party.members[0];}for(const [partyId,invite] of invitations)if(invite.to===id)invitations.delete(partyId);for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:player.name+"님이 월드를 떠났습니다."});snapshot()}
   });
 });
 setInterval(()=>{
@@ -296,4 +297,5 @@ setInterval(()=>{
   }
 },500);
 setInterval(snapshot,1000);
+await loadCharacters();
 server.listen(PORT,"0.0.0.0",()=>console.log(`GOLDEN GRIND server listening on ${PORT}`));

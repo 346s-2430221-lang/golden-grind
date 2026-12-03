@@ -46,7 +46,7 @@ function broadcast(payload) { for (const client of wss.clients) send(client,payl
 function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe})=>({id,name,x,z,gold,inventory,pickaxe}));
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,kills})=>({id,name,x,z,gold,inventory,pickaxe,kills:kills||0}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
   const now=Date.now();

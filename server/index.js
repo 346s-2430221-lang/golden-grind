@@ -14,7 +14,8 @@ const monsters = [
   {id:"slime-2",type:"slime",name:"초원 슬라임",level:1,x:23,z:-19,maxHp:45,hp:45,reward:18,drop:"slime_core",dropChance:.65,respawnMs:15000,respawnAt:0},
   {id:"wolf-1",type:"wolf",name:"숲 늑대",level:3,x:30,z:8,maxHp:100,hp:100,reward:45,drop:"wolf_pelt",dropChance:.55,respawnMs:22000,respawnAt:0},
   {id:"wolf-2",type:"wolf",name:"숲 늑대",level:3,x:37,z:13,maxHp:100,hp:100,reward:45,drop:"wolf_pelt",dropChance:.55,respawnMs:22000,respawnAt:0},
-  {id:"golem-1",type:"golem",name:"바위 골렘",level:6,x:-5,z:-32,maxHp:240,hp:240,reward:110,drop:"golem_shard",dropChance:.45,respawnMs:35000,respawnAt:0}
+  {id:"golem-1",type:"golem",name:"바위 골렘",level:6,x:-5,z:-32,maxHp:240,hp:240,reward:110,drop:"golem_shard",dropChance:.45,respawnMs:35000,respawnAt:0},
+  {id:"dragon-king",type:"boss",name:"고대의 화염룡",level:12,x:-18,z:-43,maxHp:1400,hp:1400,reward:1800,drop:"dragon_scale",dropChance:.8,respawnMs:180000,respawnAt:0}
 ];
 const catalog = {
   copper: { name: "구리 광석", buy: 18, sell: 8 },
@@ -23,7 +24,8 @@ const catalog = {
   crystal: { name: "수정", buy: 240, sell: 120 },
   slime_core: { name:"슬라임 핵", buy:70, sell:35 },
   wolf_pelt: { name:"늑대 가죽", buy:130, sell:65 },
-  golem_shard: { name:"골렘 파편", buy:260, sell:130 }
+  golem_shard: { name:"골렘 파편", buy:260, sell:130 },
+  dragon_scale: {name:"용의 비늘",buy:900,sell:450}
 };
 const pickaxes = {
   wood: { name:"나무 곡괭이", tier:0, recipe:{}, gold:0 },
@@ -36,6 +38,18 @@ const weapons = {
   copper_sword:{name:"구리 검",damage:30,tier:1,recipe:{copper:12,slime_core:2},gold:100},
   iron_sword:{name:"철 검",damage:45,tier:2,recipe:{iron:10,copper:8,wolf_pelt:2},gold:250},
   crystal_blade:{name:"수정 검",damage:65,tier:3,recipe:{crystal:5,golem_shard:2},gold:700}
+};
+const classes = {
+  warrior:{name:"전사",damage:1.15,maxHp:115,description:"공격 피해 +15%"},
+  ranger:{name:"궁수",damage:1.08,maxHp:100,description:"균형형 공격"},
+  mage:{name:"마법사",damage:1.3,maxHp:90,description:"공격 피해 +30%, 체력 낮음"},
+  guardian:{name:"수호자",damage:.9,maxHp:145,description:"높은 체력"}
+};
+const armors = {
+  cloth:{name:"천 갑옷",defense:0,recipe:{},gold:0,tier:0},
+  leather:{name:"가죽 갑옷",defense:3,recipe:{wolf_pelt:4,slime_core:2},gold:180,tier:1},
+  iron:{name:"철 갑옷",defense:7,recipe:{iron:14,golem_shard:2},gold:420,tier:2},
+  crystal:{name:"수정 갑옷",defense:12,recipe:{crystal:8,golem_shard:5},gold:900,tier:3}
 };
 const nodes = [
   { id:"c1", type:"copper", x:-18, z:-3, requiredPickaxe:"wood", readyAt:0 },
@@ -52,13 +66,13 @@ function broadcast(payload) { for (const client of wss.clients) send(client,payl
 function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0}));
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills,classId,armor})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0,classId,armor}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
   const now=Date.now();
   for(const m of monsters)if(m.hp<=0&&now>=m.respawnAt){m.hp=m.maxHp;}
   const publicMonsters=monsters.map(({id,type,name,level,x,z,maxHp,hp})=>({id,type,name,level,x,z,maxHp,hp,alive:hp>0}));
-  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes,weapons});
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes,weapons,classes,armors});
 }
 function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
 wss.on("connection",(socket)=>{
@@ -68,7 +82,8 @@ wss.on("connection",(socket)=>{
     if(!data||typeof data.type!=="string")return;
     if(data.type==="join"&&!player){
       const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
-      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",weapon:"wood_sword",weaponLevel:0,hp:100,maxHp:100,socket,lastMine:0,lastAttack:0,lastMonsterHit:0,kills:0};
+      const classId=classes[data.classId]?data.classId:"warrior";const chosen=classes[classId];
+      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",weapon:"wood_sword",weaponLevel:0,classId,armor:"cloth",hp:chosen.maxHp,maxHp:chosen.maxHp,socket,lastMine:0,lastAttack:0,lastMonsterHit:0,kills:0};
       players.set(id,player); send(socket,{type:"welcome",id});
       broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
     }
@@ -87,7 +102,7 @@ wss.on("connection",(socket)=>{
       const monster=monsters.find(m=>m.id===String(data.monsterId||""));
       if(!monster||monster.hp<=0){tell(player,"그 몬스터는 지금 공격할 수 없어.",false);return}
       if(distance(player,monster)>5){tell(player,"몬스터에게 더 가까이 다가가야 해.",false);return}
-      player.lastAttack=now;const weapon=weapons[player.weapon]||weapons.wood_sword;const damage=weapon.damage+(player.weaponLevel||0)*5;monster.hp=Math.max(0,monster.hp-damage);
+      player.lastAttack=now;const weapon=weapons[player.weapon]||weapons.wood_sword;const damage=Math.round((weapon.damage+(player.weaponLevel||0)*5)*(classes[player.classId]?.damage||1));monster.hp=Math.max(0,monster.hp-damage);
       if(monster.hp<=0){player.gold+=monster.reward;player.kills=(player.kills||0)+1;let dropText="";if(Math.random()<monster.dropChance){addItem(player,monster.drop,1);dropText=` ${catalog[monster.drop].name} 획득!`;}monster.respawnAt=now+monster.respawnMs;tell(player,`${monster.name} 처치! +${monster.reward}G.${dropText}`);}
       else tell(player,weapon.name+" 공격! "+damage+" 피해 · 남은 체력 "+monster.hp+"/"+monster.maxHp);
       snapshot();return;
@@ -137,6 +152,16 @@ wss.on("connection",(socket)=>{
       player.gold-=recipe.gold;player.weapon=id;player.weaponLevel=0;
       tell(player,recipe.name+" 제작 완료! 공격력 "+recipe.damage);snapshot();return;
     }
+    if(data.type==="craftArmor"){
+      if(Math.hypot(player.x,player.z-8)>6){tell(player,"대장간 가까이에서 방어구를 제작해야 해.",false);return}
+      const id=String(data.armor||"");const recipe=armors[id];const current=armors[player.armor]||armors.cloth;
+      if(!recipe||id==="cloth"||recipe.tier!==current.tier+1){tell(player,"현재 방어구 다음 단계만 제작할 수 있어.",false);return}
+      if(player.gold<recipe.gold){tell(player,"골드가 부족해!",false);return}
+      for(const [mat,amount] of Object.entries(recipe.recipe)){if((player.inventory[mat]||0)<amount){tell(player,catalog[mat].name+" "+amount+"개가 필요해.",false);return}}
+      for(const [mat,amount] of Object.entries(recipe.recipe))player.inventory[mat]-=amount;
+      player.gold-=recipe.gold;player.armor=id;player.maxHp=(classes[player.classId]?.maxHp||100)+recipe.defense*2;player.hp=Math.min(player.maxHp,player.hp+20);
+      tell(player,recipe.name+" 제작 완료! 방어력 "+recipe.defense);snapshot();return;
+    }
     if(data.type==="upgradeWeapon"){
       if(Math.hypot(player.x,player.z-8)>6){tell(player,"대장간 가까이에서 강화해야 해.",false);return}
       const weapon=weapons[player.weapon]||weapons.wood_sword;const level=player.weaponLevel||0;
@@ -180,10 +205,19 @@ setInterval(()=>{
   const now=Date.now();
   for(const monster of monsters){
     if(monster.hp<=0||now-(monster.lastHit||0)<(monster.type==="slime"?2600:monster.type==="wolf"?2100:3200))continue;
-    const target=[...players.values()].filter(p=>p.hp>0&&distance(p,monster)<=4.2).sort((a,b)=>distance(a,monster)-distance(b,monster))[0];
+    const aggro=monster.type==="boss"?22:14;
+    const target=[...players.values()].filter(p=>p.hp>0&&distance(p,monster)<=aggro).sort((a,b)=>distance(a,monster)-distance(b,monster))[0];
     if(!target)continue;
+    const dist=distance(target,monster);const range=monster.type==="boss"?3.2:2.2;
+    if(dist>range){
+      const speed=monster.type==="wolf"?3.2:monster.type==="boss"?1.35:monster.type==="golem"?0.9:1.8;
+      const step=Math.min(speed*.5,dist-range);
+      monster.x+=(target.x-monster.x)/dist*step;monster.z+=(target.z-monster.z)/dist*step;
+      continue;
+    }
     monster.lastHit=now;
-    const damage=monster.type==="slime"?6:monster.type==="wolf"?10:16;
+    const baseDamage=monster.type==="slime"?6:monster.type==="wolf"?10:monster.type==="boss"?28:16;
+    const defense=armors[target.armor]?.defense||0;const damage=Math.max(1,baseDamage-defense);
     target.hp=Math.max(0,target.hp-damage);
     tell(target,monster.name+"의 반격! "+damage+" 피해 (HP "+target.hp+"/"+target.maxHp+")");
     if(target.hp<=0){target.hp=target.maxHp;target.x=0;target.z=0;tell(target,"기절했어! 마을에서 체력을 회복했어.");}

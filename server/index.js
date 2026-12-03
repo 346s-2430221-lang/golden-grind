@@ -8,53 +8,103 @@ const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 const PORT = Number(process.env.PORT || 3001);
 const players = new Map();
-
-app.get("/health", (_req, res) => res.json({ ok: true, service: "golden-grind", online: players.size }));
+const listings = new Map();
+const catalog = {
+  copper: { name: "구리 광석", buy: 18, sell: 8 },
+  iron: { name: "철 광석", buy: 45, sell: 22 },
+  gold: { name: "금 광석", buy: 110, sell: 55 },
+  crystal: { name: "수정", buy: 240, sell: 120 }
+};
+const nodes = [
+  { id:"c1", type:"copper", x:-18, z:-3, readyAt:0 },
+  { id:"c2", type:"copper", x:-22, z:3, readyAt:0 },
+  { id:"i1", type:"iron", x:-27, z:-2, readyAt:0 },
+  { id:"i2", type:"iron", x:-31, z:4, readyAt:0 },
+  { id:"g1", type:"gold", x:-36, z:0, readyAt:0 },
+  { id:"x1", type:"crystal", x:-41, z:3, readyAt:0 }
+];
+app.get("/health", (_req, res) => res.json({ ok:true, service:"golden-grind", online:players.size, listings:listings.size }));
 app.use(express.static("dist"));
-
-function broadcast(payload) {
-  const message = JSON.stringify(payload);
-  for (const client of wss.clients) if (client.readyState === 1) client.send(message);
-}
+function send(socket, payload) { if (socket.readyState === 1) socket.send(JSON.stringify(payload)); }
+function broadcast(payload) { for (const client of wss.clients) send(client,payload); }
+function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
+function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  broadcast({ type: "state", players: [...players.values()].map(({ id, name, x, z, gold }) => ({ id, name, x, z, gold })) });
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory})=>({id,name,x,z,gold,inventory}));
+  const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price})=>({id,sellerId,sellerName,item,qty,price,itemName:catalog[item].name}));
+  const publicNodes=nodes.map(({id,type,x,z,readyAt})=>({id,type,x,z,ready:Date.now()>=readyAt}));
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,catalog});
 }
-wss.on("connection", (socket) => {
-  const id = randomUUID();
-  let player;
-  socket.on("message", (raw) => {
-    let data;
-    try { data = JSON.parse(raw.toString()); } catch { return; }
-    if (!data || typeof data.type !== "string") return;
-    if (data.type === "join" && !player) {
-      const name = String(data.name || "모험가").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 16) || "모험가";
-      player = { id, name, x: 0, z: 0, gold: 100, socket };
-      players.set(id, player);
-      socket.send(JSON.stringify({ type: "welcome", id }));
-      broadcast({ type: "notice", text: `${name}님이 월드에 입장했습니다.` });
+function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
+wss.on("connection",(socket)=>{
+  const id=randomUUID(); let player;
+  socket.on("message",(raw)=>{
+    let data; try{data=JSON.parse(raw.toString())}catch{return}
+    if(!data||typeof data.type!=="string")return;
+    if(data.type==="join"&&!player){
+      const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
+      player={id,name,x:0,z:0,gold:100,inventory:{},socket,lastMine:0};
+      players.set(id,player); send(socket,{type:"welcome",id});
+      broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
+    }
+    if(!player)return;
+    if(data.type==="move"){
+      const x=Number(data.x),z=Number(data.z);
+      if(Number.isFinite(x)&&Number.isFinite(z)){player.x=Math.max(-70,Math.min(70,x));player.z=Math.max(-70,Math.min(70,z))}
+    }
+    if(data.type==="chat"){
+      const text=String(data.text||"").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,180);
+      if(text)broadcast({type:"chat",name:player.name,text});
+    }
+    if(data.type==="mine"){
+      const now=Date.now();
+      if(now-player.lastMine<900){tell(player,"잠깐만! 채집은 조금 기다려야 해.",false);return}
+      const node=nodes.find(n=>n.id===data.nodeId);
+      if(!node||distance(player,node)>5){tell(player,"광맥 가까이에서 채집해야 해.",false);return}
+      if(now<node.readyAt){tell(player,"이 광맥은 아직 다시 생성되지 않았어.",false);return}
+      const qty=node.type==="copper"?2:1;
+      addItem(player,node.type,qty); player.lastMine=now; node.readyAt=now+12000;
+      tell(player,`${catalog[node.type].name} ${qty}개를 채집했어!`); snapshot();
+    }
+    if(data.type==="shop"){
+      const item=String(data.item||""); const action=data.action;
+      const entry=catalog[item]; const qty=Math.floor(Number(data.qty));
+      if(!entry||!Number.isInteger(qty)||qty<1||qty>99){tell(player,"거래 수량을 확인해 줘.",false);return}
+      if(action==="buy"){
+        const cost=entry.buy*qty;if(player.gold<cost){tell(player,"골드가 부족해!",false);return}
+        player.gold-=cost;addItem(player,item,qty);tell(player,`${entry.name} ${qty}개 구매 완료!`);
+      }else if(action==="sell"){
+        if((player.inventory[item]||0)<qty){tell(player,"가방에 수량이 부족해.",false);return}
+        player.inventory[item]-=qty;player.gold+=entry.sell*qty;tell(player,`${entry.name} ${qty}개 판매 완료!`);
+      }else return;
       snapshot();
-      return;
     }
-    if (!player) return;
-    if (data.type === "move") {
-      const x = Number(data.x), z = Number(data.z);
-      if (Number.isFinite(x) && Number.isFinite(z)) {
-        player.x = Math.max(-70, Math.min(70, x));
-        player.z = Math.max(-70, Math.min(70, z));
-      }
+    if(data.type==="list"){
+      const item=String(data.item||"");const qty=Math.floor(Number(data.qty));const price=Math.floor(Number(data.price));
+      if(!catalog[item]||!Number.isInteger(qty)||qty<1||qty>99||!Number.isInteger(price)||price<1||price>1000000){tell(player,"등록 정보를 확인해 줘.",false);return}
+      if((player.inventory[item]||0)<qty){tell(player,"등록할 아이템이 부족해.",false);return}
+      player.inventory[item]-=qty;const listing={id:randomUUID(),sellerId:id,sellerName:player.name,item,qty,price};
+      listings.set(listing.id,listing);tell(player,`${catalog[item].name} ${qty}개를 ${price}G에 등록했어.`);snapshot();
     }
-    if (data.type === "chat") {
-      const text = String(data.text || "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 180);
-      if (text) broadcast({ type: "chat", name: player.name, text });
+    if(data.type==="buyListing"){
+      const listing=listings.get(String(data.listingId||""));
+      if(!listing){tell(player,"이미 판매되었거나 사라진 상품이야.",false);return}
+      if(listing.sellerId===id){tell(player,"내 상품은 구매할 수 없어.",false);return}
+      if(player.gold<listing.price){tell(player,"골드가 부족해!",false);return}
+      const seller=players.get(listing.sellerId);
+      if(!seller){tell(player,"판매자가 접속을 종료했어. 상품을 취소할 수 있어.",false);return}
+      player.gold-=listing.price;seller.gold+=listing.price;addItem(player,listing.item,listing.qty);listings.delete(listing.id);
+      tell(player,`${catalog[listing.item].name} 구매 완료!`);tell(seller,`${listing.itemName||catalog[listing.item].name} 상품이 판매되어 ${listing.price}G를 받았어!`);snapshot();
+    }
+    if(data.type==="cancelListing"){
+      const listing=listings.get(String(data.listingId||""));
+      if(!listing||listing.sellerId!==id){tell(player,"취소할 수 없는 상품이야.",false);return}
+      addItem(player,listing.item,listing.qty);listings.delete(listing.id);tell(player,"상품 등록을 취소했어. 아이템을 돌려받았어.");snapshot();
     }
   });
-  socket.on("close", () => {
-    if (player) {
-      players.delete(id);
-      broadcast({ type: "notice", text: `${player.name}님이 월드를 떠났습니다.` });
-      snapshot();
-    }
+  socket.on("close",()=>{
+    if(player){players.delete(id);broadcast({type:"notice",text:`${player.name}님이 월드를 떠났습니다.`});snapshot()}
   });
 });
-setInterval(snapshot, 250);
-server.listen(PORT, "0.0.0.0", () => console.log(`GOLDEN GRIND server listening on ${PORT}`));
+setInterval(snapshot,1000);
+server.listen(PORT,"0.0.0.0",()=>console.log(`GOLDEN GRIND server listening on ${PORT}`));

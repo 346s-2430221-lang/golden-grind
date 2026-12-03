@@ -31,6 +31,12 @@ const pickaxes = {
   iron: { name:"철 곡괭이", tier:2, recipe:{iron:10,copper:8}, gold:180 },
   gold: { name:"금 곡괭이", tier:3, recipe:{gold:8,iron:12}, gold:400 }
 };
+const weapons = {
+  wood_sword:{name:"훈련용 검",damage:20,tier:0,recipe:{},gold:0},
+  copper_sword:{name:"구리 검",damage:30,tier:1,recipe:{copper:12,slime_core:2},gold:100},
+  iron_sword:{name:"철 검",damage:45,tier:2,recipe:{iron:10,copper:8,wolf_pelt:2},gold:250},
+  crystal_blade:{name:"수정 검",damage:65,tier:3,recipe:{crystal:5,golem_shard:2},gold:700}
+};
 const nodes = [
   { id:"c1", type:"copper", x:-18, z:-3, requiredPickaxe:"wood", readyAt:0 },
   { id:"c2", type:"copper", x:-22, z:3, requiredPickaxe:"wood", readyAt:0 },
@@ -46,13 +52,13 @@ function broadcast(payload) { for (const client of wss.clients) send(client,payl
 function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,kills})=>({id,name,x,z,gold,inventory,pickaxe,kills:kills||0}));
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
   const now=Date.now();
   for(const m of monsters)if(m.hp<=0&&now>=m.respawnAt){m.hp=m.maxHp;}
   const publicMonsters=monsters.map(({id,type,name,level,x,z,maxHp,hp})=>({id,type,name,level,x,z,maxHp,hp,alive:hp>0}));
-  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes});
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes,weapons});
 }
 function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
 wss.on("connection",(socket)=>{
@@ -62,7 +68,7 @@ wss.on("connection",(socket)=>{
     if(!data||typeof data.type!=="string")return;
     if(data.type==="join"&&!player){
       const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
-      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",socket,lastMine:0,lastAttack:0,kills:0};
+      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",weapon:"wood_sword",weaponLevel:0,hp:100,maxHp:100,socket,lastMine:0,lastAttack:0,lastMonsterHit:0,kills:0};
       players.set(id,player); send(socket,{type:"welcome",id});
       broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
     }
@@ -81,9 +87,9 @@ wss.on("connection",(socket)=>{
       const monster=monsters.find(m=>m.id===String(data.monsterId||""));
       if(!monster||monster.hp<=0){tell(player,"그 몬스터는 지금 공격할 수 없어.",false);return}
       if(distance(player,monster)>5){tell(player,"몬스터에게 더 가까이 다가가야 해.",false);return}
-      player.lastAttack=now;monster.hp=Math.max(0,monster.hp-25);
+      player.lastAttack=now;const weapon=weapons[player.weapon]||weapons.wood_sword;const damage=weapon.damage+(player.weaponLevel||0)*5;monster.hp=Math.max(0,monster.hp-damage);
       if(monster.hp<=0){player.gold+=monster.reward;player.kills=(player.kills||0)+1;let dropText="";if(Math.random()<monster.dropChance){addItem(player,monster.drop,1);dropText=` ${catalog[monster.drop].name} 획득!`;}monster.respawnAt=now+monster.respawnMs;tell(player,`${monster.name} 처치! +${monster.reward}G.${dropText}`);}
-      else tell(player,`${monster.name} 공격! 남은 체력 ${monster.hp}/${monster.maxHp}`);
+      else tell(player,weapon.name+" 공격! "+damage+" 피해 · 남은 체력 "+monster.hp+"/"+monster.maxHp);
       snapshot();return;
     }
     if(data.type==="mine"){
@@ -121,6 +127,26 @@ wss.on("connection",(socket)=>{
       player.gold-=recipe.gold;player.pickaxe=pickId;
       tell(player,recipe.name+" 제작 완료! 더 높은 등급의 광맥을 캘 수 있어.");snapshot();
     }
+    if(data.type==="craftWeapon"){
+      if(Math.hypot(player.x,player.z-8)>6){tell(player,"대장간 가까이에서 무기를 제작해야 해.",false);return}
+      const id=String(data.weapon||"");const recipe=weapons[id];const current=weapons[player.weapon]||weapons.wood_sword;
+      if(!recipe||id==="wood_sword"||recipe.tier!==current.tier+1){tell(player,"현재 무기 다음 단계만 제작할 수 있어.",false);return}
+      if(player.gold<recipe.gold){tell(player,"골드가 부족해!",false);return}
+      for(const [mat,amount] of Object.entries(recipe.recipe)){if((player.inventory[mat]||0)<amount){tell(player,catalog[mat].name+" "+amount+"개가 필요해.",false);return}}
+      for(const [mat,amount] of Object.entries(recipe.recipe))player.inventory[mat]-=amount;
+      player.gold-=recipe.gold;player.weapon=id;player.weaponLevel=0;
+      tell(player,recipe.name+" 제작 완료! 공격력 "+recipe.damage);snapshot();return;
+    }
+    if(data.type==="upgradeWeapon"){
+      if(Math.hypot(player.x,player.z-8)>6){tell(player,"대장간 가까이에서 강화해야 해.",false);return}
+      const weapon=weapons[player.weapon]||weapons.wood_sword;const level=player.weaponLevel||0;
+      if(level>=5){tell(player,"무기 강화는 +5가 최대야.",false);return}
+      const cost=100*(level+1);const material=level<2?"copper":level<4?"iron":"crystal";const amount=level+1;
+      if(player.gold<cost){tell(player,cost+"G가 필요해.",false);return}
+      if((player.inventory[material]||0)<amount){tell(player,catalog[material].name+" "+amount+"개가 필요해.",false);return}
+      player.gold-=cost;player.inventory[material]-=amount;player.weaponLevel=level+1;
+      tell(player,weapon.name+" +"+player.weaponLevel+" 강화 성공! 공격력 "+(weapon.damage+player.weaponLevel*5));snapshot();return;
+    }
     if(data.type==="list"){
       const item=String(data.item||"");const qty=Math.floor(Number(data.qty));const price=Math.floor(Number(data.price));
       const myCount=[...listings.values()].filter(l=>l.sellerId===id).length;
@@ -150,5 +176,18 @@ wss.on("connection",(socket)=>{
     if(player){players.delete(id);for(const [listingId,listing] of listings)if(listing.sellerId===id)listings.delete(listingId);broadcast({type:"notice",text:`${player.name}님이 월드를 떠났습니다.`});snapshot()}
   });
 });
+setInterval(()=>{
+  const now=Date.now();
+  for(const monster of monsters){
+    if(monster.hp<=0||now-(monster.lastHit||0)<(monster.type==="slime"?2600:monster.type==="wolf"?2100:3200))continue;
+    const target=[...players.values()].filter(p=>p.hp>0&&distance(p,monster)<=4.2).sort((a,b)=>distance(a,monster)-distance(b,monster))[0];
+    if(!target)continue;
+    monster.lastHit=now;
+    const damage=monster.type==="slime"?6:monster.type==="wolf"?10:16;
+    target.hp=Math.max(0,target.hp-damage);
+    tell(target,monster.name+"의 반격! "+damage+" 피해 (HP "+target.hp+"/"+target.maxHp+")");
+    if(target.hp<=0){target.hp=target.maxHp;target.x=0;target.z=0;tell(target,"기절했어! 마을에서 체력을 회복했어.");}
+  }
+},500);
 setInterval(snapshot,1000);
 server.listen(PORT,"0.0.0.0",()=>console.log(`GOLDEN GRIND server listening on ${PORT}`));

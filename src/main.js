@@ -1,182 +1,48 @@
 import * as THREE from "three";
 import "./style.css";
 
-const game = document.querySelector("#game");
-const nameScreen = document.querySelector("#name-screen");
-const joinForm = document.querySelector("#join-form");
-const nicknameInput = document.querySelector("#nickname");
-const chatForm = document.querySelector("#chat-form");
-const chatInput = document.querySelector("#chat-input");
-const messages = document.querySelector("#messages");
-const ranking = document.querySelector("#ranking");
-
-let socket;
-let myId;
-let nickname = "";
-const players = new Map();
-const keys = new Set();
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc5d8);
-scene.fog = new THREE.Fog(0x9bc5d8, 28, 95);
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 160);
-camera.position.set(0, 3.2, 7);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-game.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xdff4ff, 0x5d654d, 2.0));
-const sun = new THREE.DirectionalLight(0xffedc9, 2.2);
-sun.position.set(-12, 22, 8);
-sun.castShadow = true;
-scene.add(sun);
-
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), new THREE.MeshStandardMaterial({ color: 0x66875c, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-
-const plaza = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 0.22, 48), new THREE.MeshStandardMaterial({ color: 0xb8aa8a }));
-plaza.position.y = 0.02;
-plaza.receiveShadow = true;
-scene.add(plaza);
-
-function block(x, y, z, sx, sy, sz, color) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color, roughness: 0.88 }));
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  return mesh;
+const game=document.querySelector("#game"),nameScreen=document.querySelector("#name-screen"),joinForm=document.querySelector("#join-form"),nicknameInput=document.querySelector("#nickname");
+const chatForm=document.querySelector("#chat-form"),chatInput=document.querySelector("#chat-input"),messages=document.querySelector("#messages"),ranking=document.querySelector("#ranking");
+let socket,myId,nickname="",latestState={players:[],nodes:[],listings:[],catalog:{}};
+const players=new Map(),keys=new Set();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5d8);scene.fog=new THREE.Fog(0x9bc5d8,28,95);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,160);camera.position.set(0,3.2,7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;game.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff4ff,0x5d654d,2));const sun=new THREE.DirectionalLight(0xffedc9,2.2);sun.position.set(-12,22,8);sun.castShadow=true;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x66875c,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const plaza=new THREE.Mesh(new THREE.CylinderGeometry(13,13,.22,48),new THREE.MeshStandardMaterial({color:0xb8aa8a}));plaza.position.y=.02;plaza.receiveShadow=true;scene.add(plaza);
+function block(x,y,z,sx,sy,sz,color){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshStandardMaterial({color,roughness:.88}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=21+(i%3)*2.2,x=Math.cos(a)*r,z=Math.sin(a)*r;block(x,2.1,z,5.2,4.2,4.8,i%2?0x9b7656:0xb18b62);const roof=new THREE.Mesh(new THREE.ConeGeometry(4.2,2.8,4),new THREE.MeshStandardMaterial({color:i%2?0x694b42:0x765047}));roof.position.set(x,5.6,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof)}
+for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,r=15+Math.random()*43,x=Math.cos(a)*r,z=Math.sin(a)*r;block(x,1.2,z,.7,2.4,.7,0x624b35);const c=new THREE.Mesh(new THREE.ConeGeometry(2.1,4.5,7),new THREE.MeshStandardMaterial({color:0x315c43}));c.position.set(x,4.5,z);c.castShadow=true;scene.add(c)}
+// Mine entrance and visible ore markers.
+block(-25,1.2,0,12,2.4,10,0x51483e);block(-25,3,0,12,.6,10,0x302d2a);
+for(const [x,z,color] of [[-18,-3,0xb76e42],[-22,3,0xb76e42],[-27,-2,0x9ca6ad],[-31,4,0x9ca6ad],[-36,0,0xe6bd42],[-41,3,0x70d5dc]]){const ore=new THREE.Mesh(new THREE.OctahedronGeometry(.75),new THREE.MeshStandardMaterial({color,metalness:.45,roughness:.35}));ore.position.set(x,1.1,z);ore.castShadow=true;scene.add(ore)}
+// NPC shop marker.
+block(12,1.3,0,2.2,2.6,2.2,0x9b6637);const shopSign=block(12,3.1,0,3,.55,.35,0xf0ca68);
+const avatarGeometry=new THREE.CapsuleGeometry(.48,.8,4,8),myAvatar=new THREE.Mesh(avatarGeometry,new THREE.MeshStandardMaterial({color:0xe8bd62}));myAvatar.position.set(0,1.1,0);myAvatar.castShadow=true;scene.add(myAvatar);
+function addMessage(text,kind=""){const p=document.createElement("p");p.className=kind;p.textContent=text;messages.appendChild(p);messages.scrollTop=messages.scrollHeight;while(messages.children.length>60)messages.firstChild.remove()}
+function send(data){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data))}
+function toast(text){const el=document.querySelector("#toast");el.textContent=text;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600)}
+function makeRemote(id,name){const mesh=new THREE.Mesh(avatarGeometry,new THREE.MeshStandardMaterial({color:0x77b9db}));mesh.position.set(0,1.1,0);mesh.castShadow=true;scene.add(mesh);players.set(id,{mesh,name,target:new THREE.Vector3()})}
+function renderEconomy(){
+ const mine=document.querySelector("#mine-nodes");mine.replaceChildren();
+ for(const n of latestState.nodes||[]){const row=document.createElement("div");row.className="node-list";const label=document.createElement("span");label.textContent=(latestState.catalog[n.type]?.name||n.type)+" · "+n.id;const btn=document.createElement("button");btn.textContent=n.ready?"채집":"재생성 대기";btn.disabled=!n.ready;btn.addEventListener("click",()=>send({type:"mine",nodeId:n.id}));row.append(label,btn);mine.append(row)}
+ const shop=document.querySelector("#shop-items");shop.replaceChildren();
+ for(const [id,item] of Object.entries(latestState.catalog||{})){const row=document.createElement("div");row.className="shop-row";const label=document.createElement("span");label.textContent=item.name+" · 구매 "+item.buy+"G / 판매 "+item.sell+"G";const buy=document.createElement("button");buy.textContent="1개 구매";buy.addEventListener("click",()=>send({type:"shop",action:"buy",item:id,qty:1}));const sell=document.createElement("button");sell.textContent="1개 판매";sell.addEventListener("click",()=>send({type:"shop",action:"sell",item:id,qty:1}));row.append(label,buy,sell);shop.append(row)}
+ const me=(latestState.players||[]).find(p=>p.id===myId);const inv=document.querySelector("#inventory");inv.replaceChildren();
+ for(const [id,item] of Object.entries(latestState.catalog||{})){const row=document.createElement("div");row.className="bag-row";row.textContent=item.name+" × "+(me?.inventory?.[id]||0);inv.append(row)}
+ const market=document.querySelector("#market-list");market.replaceChildren();
+ for(const l of latestState.listings||[]){const row=document.createElement("div");row.className="market-row";const label=document.createElement("span");label.textContent=l.itemName+" ×"+l.qty+" · "+l.price+"G · "+l.sellerName;const btn=document.createElement("button");btn.textContent=l.sellerId===myId?"등록 취소":"구매";btn.addEventListener("click",()=>send(l.sellerId===myId?{type:"cancelListing",listingId:l.id}:{type:"buyListing",listingId:l.id}));row.append(label,btn);market.append(row)}
 }
-
-// Small frontier village around the central spawn plaza.
-for (let i = 0; i < 18; i++) {
-  const a = (i / 18) * Math.PI * 2;
-  const r = 21 + (i % 3) * 2.2;
-  const x = Math.cos(a) * r, z = Math.sin(a) * r;
-  block(x, 2.1, z, 5.2, 4.2, 4.8, i % 2 ? 0x9b7656 : 0xb18b62);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.8, 4), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x694b42 : 0x765047 }));
-  roof.position.set(x, 5.6, z); roof.rotation.y = Math.PI / 4; roof.castShadow = true; scene.add(roof);
-}
-for (let i = 0; i < 28; i++) {
-  const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 43;
-  const x = Math.cos(a) * r, z = Math.sin(a) * r;
-  block(x, 1.2, z, 0.7, 2.4, 0.7, 0x624b35);
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.5, 7), new THREE.MeshStandardMaterial({ color: 0x315c43 }));
-  crown.position.set(x, 4.5, z); crown.castShadow = true; scene.add(crown);
-}
-
-const avatarGeometry = new THREE.CapsuleGeometry(0.48, 0.8, 4, 8);
-const myMaterial = new THREE.MeshStandardMaterial({ color: 0xe8bd62 });
-const myAvatar = new THREE.Mesh(avatarGeometry, myMaterial);
-myAvatar.position.set(0, 1.1, 0); myAvatar.castShadow = true; scene.add(myAvatar);
-
-function addMessage(text, kind = "") {
-  const p = document.createElement("p");
-  p.className = kind;
-  p.textContent = text;
-  messages.appendChild(p);
-  messages.scrollTop = messages.scrollHeight;
-  while (messages.children.length > 60) messages.firstChild.remove();
-}
-function send(data) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data));
-}
-function makeRemote(id, name) {
-  const mesh = new THREE.Mesh(avatarGeometry, new THREE.MeshStandardMaterial({ color: 0x77b9db }));
-  mesh.position.set(0, 1.1, 0); mesh.castShadow = true; scene.add(mesh);
-  players.set(id, { mesh, name, target: new THREE.Vector3() });
-}
-function updateHud(data) {
-  document.querySelector("#online").textContent = data.players.length;
-  ranking.replaceChildren();
-  [...data.players].sort((a,b) => b.gold - a.gold).slice(0, 8).forEach((p, i) => {
-    const li = document.createElement("li");
-    li.textContent = `${i + 1}. ${p.name} · ${p.gold}G`;
-    ranking.appendChild(li);
-  });
-}
-function connect() {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  socket = new WebSocket(`${protocol}//${location.host}/ws`);
-  socket.addEventListener("open", () => send({ type: "join", name: nickname }));
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    if (data.type === "welcome") { myId = data.id; addMessage(`월드에 입장했습니다. 환영합니다, ${nickname}!`, "system"); }
-    if (data.type === "state") {
-      updateHud(data);
-      const live = new Set(data.players.map(p => p.id));
-      for (const p of data.players) {
-        if (p.id === myId) { document.querySelector("#gold").textContent = p.gold; continue; }
-        if (!players.has(p.id)) makeRemote(p.id, p.name);
-        const remote = players.get(p.id);
-        remote.name = p.name;
-        remote.target.set(p.x, 1.1, p.z);
-      }
-      for (const [id, remote] of players) if (!live.has(id)) { scene.remove(remote.mesh); players.delete(id); }
-    }
-    if (data.type === "chat") addMessage(`${data.name}: ${data.text}`);
-    if (data.type === "notice") addMessage(data.text, "system");
-  });
-  socket.addEventListener("close", () => addMessage("서버 연결이 끊겼습니다. 새로고침해 주세요.", "system"));
-}
-joinForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  nickname = nicknameInput.value.trim();
-  if (nickname.length < 2) return;
-  nameScreen.classList.add("hidden");
-  connect();
-});
-chatForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const text = chatInput.value.trim();
-  if (text) send({ type: "chat", text });
-  chatInput.value = "";
-});
-addEventListener("keydown", (e) => {
-  if (e.target instanceof HTMLInputElement) return;
-  keys.add(e.code);
-  if (e.code === "Enter") { chatInput.focus(); e.preventDefault(); }
-});
-addEventListener("keyup", (e) => keys.delete(e.code));
-
-let yaw = 0;
-renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock?.());
-addEventListener("mousemove", (e) => {
-  if (document.pointerLockElement === renderer.domElement) yaw -= e.movementX * 0.002;
-});
-addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-let lastSend = 0;
-const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const forward = (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
-  const side = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
-  const direction = new THREE.Vector3(side, 0, -forward);
-  if (direction.lengthSq()) {
-    direction.normalize().applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
-    myAvatar.position.addScaledVector(direction, 7 * dt);
-    myAvatar.position.x = THREE.MathUtils.clamp(myAvatar.position.x, -70, 70);
-    myAvatar.position.z = THREE.MathUtils.clamp(myAvatar.position.z, -70, 70);
-    myAvatar.rotation.y = Math.atan2(direction.x, direction.z);
-  }
-  camera.position.set(myAvatar.position.x + Math.sin(yaw) * 7, 4.2, myAvatar.position.z + Math.cos(yaw) * 7);
-  camera.lookAt(myAvatar.position.x, 1.1, myAvatar.position.z);
-  for (const remote of players.values()) remote.mesh.position.lerp(remote.target, 0.18);
-  const now = performance.now();
-  if (now - lastSend > 80 && myId) {
-    send({ type: "move", x: myAvatar.position.x, z: myAvatar.position.z });
-    lastSend = now;
-  }
-  renderer.render(scene, camera);
-}
-animate();
+function updateHud(data){document.querySelector("#online").textContent=data.players.length;ranking.replaceChildren();[...data.players].sort((a,b)=>b.gold-a.gold).slice(0,8).forEach((p,i)=>{const li=document.createElement("li");li.textContent=`${i+1}. ${p.name} · ${p.gold}G`;ranking.append(li)})}
+function connect(){const protocol=location.protocol==="https:"?"wss:":"ws:";socket=new WebSocket(`${protocol}//${location.host}/ws`);socket.addEventListener("open",()=>send({type:"join",name:nickname}));socket.addEventListener("message",event=>{const data=JSON.parse(event.data);if(data.type==="welcome"){myId=data.id;addMessage(`월드에 입장했습니다. 환영합니다, ${nickname}!`,"system")}
+if(data.type==="state"){latestState=data;updateHud(data);const live=new Set(data.players.map(p=>p.id));for(const p of data.players){if(p.id===myId){document.querySelector("#gold").textContent=p.gold;continue}if(!players.has(p.id))makeRemote(p.id,p.name);const remote=players.get(p.id);remote.name=p.name;remote.target.set(p.x,1.1,p.z)}for(const[id,remote]of players)if(!live.has(id)){scene.remove(remote.mesh);players.delete(id)}renderEconomy()}
+if(data.type==="chat")addMessage(`${data.name}: ${data.text}`);if(data.type==="notice")addMessage(data.text,"system");if(data.type==="result"){toast(data.text);addMessage(data.text,data.ok?"system":"")}});socket.addEventListener("close",()=>addMessage("서버 연결이 끊겼습니다. 새로고침해 주세요.","system"))}
+joinForm.addEventListener("submit",e=>{e.preventDefault();nickname=nicknameInput.value.trim();if(nickname.length<2)return;nameScreen.classList.add("hidden");connect()});
+chatForm.addEventListener("submit",e=>{e.preventDefault();const text=chatInput.value.trim();if(text)send({type:"chat",text});chatInput.value=""});
+document.querySelector("#list-form").addEventListener("submit",e=>{e.preventDefault();send({type:"list",item:document.querySelector("#list-item").value,qty:document.querySelector("#list-qty").value,price:document.querySelector("#list-price").value})});
+document.querySelectorAll("[data-panel]").forEach(btn=>btn.addEventListener("click",()=>{const target=document.getElementById(btn.dataset.panel);document.querySelectorAll(".econ-panel").forEach(p=>p.classList.add("hidden"));target.classList.remove("hidden");if(btn.dataset.panel==="mine-panel")toast("광산은 마을 서쪽(-X 방향)에 있어!");if(btn.dataset.panel==="shop-panel")toast("NPC 상점은 마을 중앙 동쪽에 있어!")}));
+addEventListener("keydown",e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;keys.add(e.code);if(e.code==="Enter"){chatInput.focus();e.preventDefault()}});addEventListener("keyup",e=>keys.delete(e.code));
+let yaw=0;renderer.domElement.addEventListener("click",()=>renderer.domElement.requestPointerLock?.());addEventListener("mousemove",e=>{if(document.pointerLockElement===renderer.domElement)yaw-=e.movementX*.002});
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+let lastSend=0;const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.has("KeyW")?1:0)-(keys.has("KeyS")?1:0),side=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0);const direction=new THREE.Vector3(side,0,-forward);if(direction.lengthSq()){direction.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);myAvatar.position.addScaledVector(direction,7*dt);myAvatar.position.x=THREE.MathUtils.clamp(myAvatar.position.x,-70,70);myAvatar.position.z=THREE.MathUtils.clamp(myAvatar.position.z,-70,70);myAvatar.rotation.y=Math.atan2(direction.x,direction.z)}camera.position.set(myAvatar.position.x+Math.sin(yaw)*7,4.2,myAvatar.position.z+Math.cos(yaw)*7);camera.lookAt(myAvatar.position.x,1.1,myAvatar.position.z);for(const remote of players.values())remote.mesh.position.lerp(remote.target,.18);const now=performance.now();if(now-lastSend>80&&myId){send({type:"move",x:myAvatar.position.x,z:myAvatar.position.z});lastSend=now}renderer.render(scene,camera)}animate();

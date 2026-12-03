@@ -156,11 +156,27 @@ wss.on("connection",(socket)=>{
       if(now-player.lastAttack<750){tell(player,"공격은 잠깐 쉬었다가 다시 할 수 있어.",false);return}
       const monster=monsters.find(m=>m.id===String(data.monsterId||""));
       if(!monster||monster.hp<=0){tell(player,"그 몬스터는 지금 공격할 수 없어.",false);return}
+      if(monster.dungeon&&(!dungeon.active||player.partyId!==monster.partyId)){tell(player,"이 던전 몬스터는 해당 파티만 공격할 수 있어.",false);return}
       if(distance(player,monster)>5){tell(player,"몬스터에게 더 가까이 다가가야 해.",false);return}
       player.lastAttack=now;const weapon=weapons[player.weapon]||weapons.wood_sword;const damage=Math.round((weapon.damage+(player.weaponLevel||0)*5)*(classes[player.classId]?.damage||1));monster.hp=Math.max(0,monster.hp-damage);
-      if(monster.hp<=0){player.gold+=monster.reward;player.kills=(player.kills||0)+1;let dropText="";if(Math.random()<monster.dropChance){addItem(player,monster.drop,1);dropText=` ${catalog[monster.drop].name} 획득!`;}monster.respawnAt=now+monster.respawnMs;tell(player,`${monster.name} 처치! +${monster.reward}G.${dropText}`);}
+      if(monster.hp<=0){
+        player.kills=(player.kills||0)+1;
+        if(monster.dungeon){
+          if(monster.type==="dungeonBoss"){
+            const party=parties.get(monster.partyId);
+            for(const memberId of party?.members||[]){const member=players.get(memberId);if(member){member.gold+=500;addItem(member,"dungeon_token",1);member.x=0;member.z=0;tell(member,"던전 공략 성공! +500G · 던전 인장 1개!");}}
+            for(let i=monsters.length-1;i>=0;i--)if(monsters[i].dungeon&&monsters[i].partyId===monster.partyId)monsters.splice(i,1);
+            dungeon={active:false,partyId:null,floor:0};
+          }else{
+            const left=monsters.some(m=>m.dungeon&&m.partyId===monster.partyId&&m.hp>0);
+            if(!left&&dungeon.floor===1){dungeon.floor=2;spawnDungeonBoss(monster.partyId);for(const memberId of parties.get(monster.partyId)?.members||[]){const member=players.get(memberId);if(member)tell(member,"2층 보스 등장! 심연의 파수꾼을 상대해!");}}
+          }
+        }else{
+          player.gold+=monster.reward;let dropText="";if(Math.random()<monster.dropChance){addItem(player,monster.drop,1);dropText=" "+catalog[monster.drop].name+" 획득!";}monster.respawnAt=now+monster.respawnMs;tell(player,monster.name+" 처치! +"+monster.reward+"G."+dropText);
+        }
+      }
       else tell(player,weapon.name+" 공격! "+damage+" 피해 · 남은 체력 "+monster.hp+"/"+monster.maxHp);
-      snapshot();return;
+      scheduleSave();snapshot();return;
     }
     if(data.type==="mine"){
       const now=Date.now();
@@ -260,22 +276,23 @@ setInterval(()=>{
   const now=Date.now();
   for(const monster of monsters){
     if(monster.hp<=0||now-(monster.lastHit||0)<(monster.type==="slime"?2600:monster.type==="wolf"?2100:3200))continue;
-    const aggro=monster.type==="boss"?22:14;
-    const target=[...players.values()].filter(p=>p.hp>0&&distance(p,monster)<=aggro).sort((a,b)=>distance(a,monster)-distance(b,monster))[0];
+    const aggro=monster.type==="dungeonBoss"?24:monster.type==="boss"?22:monster.dungeon?18:14;
+    const target=[...players.values()].filter(p=>p.hp>0&&distance(p,monster)<=aggro&&(!monster.dungeon||p.partyId===monster.partyId)).sort((a,b)=>distance(a,monster)-distance(b,monster))[0];
     if(!target)continue;
-    const dist=distance(target,monster);const range=monster.type==="boss"?3.2:2.2;
+    const dist=distance(target,monster);const range=monster.type==="dungeonBoss"?4:monster.type==="boss"?3.2:2.2;
     if(dist>range){
-      const speed=monster.type==="wolf"?3.2:monster.type==="boss"?1.35:monster.type==="golem"?0.9:1.8;
+      const speed=monster.type==="wolf"?3.2:monster.type==="boss"?1.35:monster.type==="dungeonBoss"?1.6:monster.type==="golem"?0.9:1.8;
       const step=Math.min(speed*.5,dist-range);
       monster.x+=(target.x-monster.x)/dist*step;monster.z+=(target.z-monster.z)/dist*step;
       continue;
     }
     monster.lastHit=now;
-    const baseDamage=monster.type==="slime"?6:monster.type==="wolf"?10:monster.type==="boss"?28:16;
+    if(monster.type==="dungeonBoss")monster.phase=monster.hp<=monster.maxHp*.3?3:monster.hp<=monster.maxHp*.65?2:1;
+    const baseDamage=monster.type==="slime"?6:monster.type==="wolf"?10:monster.type==="boss"?28:monster.type==="dungeonBoss"?(monster.phase===3?36:monster.phase===2?26:18):monster.dungeon?18:16;
     const defense=armors[target.armor]?.defense||0;const damage=Math.max(1,baseDamage-defense);
     target.hp=Math.max(0,target.hp-damage);
     tell(target,monster.name+"의 반격! "+damage+" 피해 (HP "+target.hp+"/"+target.maxHp+")");
-    if(target.hp<=0){target.hp=target.maxHp;target.x=0;target.z=0;tell(target,"기절했어! 마을에서 체력을 회복했어.");}
+    if(target.hp<=0){target.hp=target.maxHp;target.x=dungeon.active&&target.partyId===dungeon.partyId?50:0;target.z=dungeon.active&&target.partyId===dungeon.partyId?48:0;tell(target,"기절했어! 체력을 회복하고 안전 지점에서 다시 시작해.");scheduleSave();}
   }
 },500);
 setInterval(snapshot,1000);

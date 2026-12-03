@@ -2,6 +2,14 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
+## Alpha 0.6 features
+- Four weapon tiers: training sword, copper sword, iron sword and crystal blade
+- Weapon crafting uses materials and gold at the blacksmith
+- Weapon enhancement up to +5; each level adds 5 attack damage
+- Server-validated weapon crafting, upgrades and damage calculation
+- Monsters counterattack nearby players; slime, wolf and golem have different damage and attack intervals
+- Player health is displayed; being defeated returns the player to the village with restored health
+
 ## Alpha 0.5 features
 - Three enemy types: meadow slime, forest wolf and stone golem
 - Server-validated close-range combat with a 750ms attack cooldown

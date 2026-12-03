@@ -27,7 +27,7 @@
         </section>
         <section id="shop-panel" class="econ-panel panel hidden">
           <h2>🏪 마을 상점</h2><p class="muted">재료를 사고 가방의 광석을 판매할 수 있어.</p>
-          <div id="shop-items"></div>
+          <label class="muted" for="shop-qty">구매·판매 수량 (1~99개)</label><input id="shop-qty" type="number" min="1" max="99" value="1" style="width:100%;margin:6px 0 10px"/><div id="shop-items"></div>
         </section>
         <section id="market-panel" class="econ-panel panel hidden">
           <h2>🤝 모험가 거래소</h2><p class="muted">내 아이템을 등록하거나 다른 플레이어의 상품을 구매해!</p>
@@ -36,7 +36,7 @@
             <input id="list-qty" type="number" min="1" max="99" value="1" aria-label="등록 수량"/>
             <input id="list-price" type="number" min="1" max="1000000" value="30" aria-label="판매 가격"/>
             <button>상품 등록</button>
-          </form><div id="market-list"></div>
+          </form><p id="market-summary" class="muted">전체 0개 상품 · 내 상품 0/5개</p><div id="market-list"></div>
         </section>
         <section id="bag-panel" class="econ-panel panel hidden"><h2>🎒 내 가방</h2><div id="inventory"></div></section>
         <div id="toast" class="toast"></div>

@@ -50,4 +50,4 @@
 
 ## Current prototype limitations
 Monster AI has no pathfinding around buildings. Character saves use a local JSON file keyed by nickname and are not account-secure; ephemeral hosting filesystems may reset on redeploy. A production account/database service is needed for reliable long-term saves.
-Player gold, inventory, and market listings are held in server memory and reset when the server restarts. Listings are removed when their seller disconnects. A persistent database and account system are future work.
+Player gold, inventory, equipment, class and kill count are written to the local JSON save file. Market listings and world resource cooldowns are still in memory and reset when the server restarts. Nickname-based saves are not protected by account authentication.

@@ -2,6 +2,12 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
+## Alpha 0.5 features
+- Three enemy types: meadow slime, forest wolf and stone golem
+- Server-validated close-range combat with a 750ms attack cooldown
+- Monster HP, respawns, gold rewards, kill count and chance-based material drops
+- Monster materials can be sold, bought or traded in the player marketplace
+
 ## Alpha 0.4 features
 - Three.js 3D frontier village and multiplayer movement
 - Nickname entry, world chat, online count and gold leaderboard

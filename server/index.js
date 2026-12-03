@@ -82,9 +82,11 @@ wss.on("connection",(socket)=>{
     }
     if(data.type==="list"){
       const item=String(data.item||"");const qty=Math.floor(Number(data.qty));const price=Math.floor(Number(data.price));
-      if(!catalog[item]||!Number.isInteger(qty)||qty<1||qty>99||!Number.isInteger(price)||price<1||price>1000000){tell(player,"등록 정보를 확인해 줘.",false);return}
+      const myCount=[...listings.values()].filter(l=>l.sellerId===id).length;
+      if(myCount>=5){tell(player,"개인 상점에는 상품을 최대 5개까지 등록할 수 있어.",false);return}
+      if(!catalog[item]||!Number.isInteger(qty)||qty<1||qty>99||!Number.isInteger(price)||price<1||price>100000){tell(player,"등록 정보를 확인해 줘. 수량은 1~99개, 가격은 1~100,000G야.",false);return}
       if((player.inventory[item]||0)<qty){tell(player,"등록할 아이템이 부족해.",false);return}
-      player.inventory[item]-=qty;const listing={id:randomUUID(),sellerId:id,sellerName:player.name,item,qty,price};
+      player.inventory[item]-=qty;const listing={id:randomUUID(),sellerId:id,sellerName:player.name,item,qty,price,createdAt:Date.now()};
       listings.set(listing.id,listing);tell(player,`${catalog[item].name} ${qty}개를 ${price}G에 등록했어.`);snapshot();
     }
     if(data.type==="buyListing"){

@@ -11,10 +11,11 @@
       <div id="game"></div>
       <section class="hud">
         <header class="topbar">
-          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.4</small></div></div>
+          <div class="brand"><span class="brand-mark">G</span><div><strong>GOLDEN GRIND</strong><small>FRONTIER REALM · ALPHA 0.5</small></div></div>
           <div class="stats"><span>🪙 <b id="gold">100</b></span><span>👥 <b id="online">1</b></span></div>
         </header>
         <nav class="game-nav">
+          <button data-panel="hunt-panel">⚔️ 사냥</button>
           <button data-panel="mine-panel">⛏️ 광산</button>
           <button data-panel="shop-panel">🏪 NPC 상점</button>
           <button data-panel="market-panel">🤝 유저 상점</button>
@@ -22,6 +23,7 @@
           <button data-panel="craft-panel">🔨 대장간</button>
         </nav>
         <aside class="leaderboard panel"><h2>🏆 모험가 순위</h2><ol id="ranking"><li>불러오는 중...</li></ol></aside>
+        <section id="hunt-panel" class="econ-panel panel hidden"><h2>⚔️ 사냥터</h2><p class="muted">몬스터 가까이에서 Space 키 또는 공격 버튼을 눌러 전투해! 처치하면 골드와 전리품을 얻을 수 있어.</p><div id="monster-list"></div></section>
         <section id="mine-panel" class="econ-panel panel hidden">
           <h2>⛏️ 광산</h2><p class="muted">마을 서쪽 광산으로 이동해 광맥을 선택해 채집해!</p><div id="mine-nodes" class="node-list"></div>
           <p class="muted">광맥은 채집 후 12초 뒤 다시 생성돼.</p>
@@ -43,7 +45,7 @@
         <section id="bag-panel" class="econ-panel panel hidden"><h2>🎒 내 가방</h2><div id="inventory"></div></section>
         <div id="toast" class="toast"></div>
         <section class="chat panel"><div class="chat-title">월드 채팅</div><div id="messages" class="messages"><p class="system">GOLDEN GRIND에 오신 것을 환영합니다!</p></div><form id="chat-form"><input id="chat-input" maxlength="180" placeholder="메시지 입력..." autocomplete="off"/><button>전송</button></form></section>
-        <div class="help">WASD 이동 · 마우스 시점 · Enter 채팅</div>
+        <div class="help">WASD 이동 · 마우스 시점 · Space 공격 · Enter 채팅</div>
       </section>
       <div id="name-screen" class="modal"><div class="modal-card"><div class="emblem">G</div><h1>GOLDEN GRIND</h1><p>새로운 모험이 시작됩니다.</p><form id="join-form"><input id="nickname" maxlength="16" minlength="2" placeholder="모험가 닉네임" required/><button>월드 입장</button></form><small>현재 알파 버전 · 게임 내 가상 재화만 사용</small></div></div>
     </div>

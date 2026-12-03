@@ -33,7 +33,8 @@ const catalog = {
   slime_core: { name:"슬라임 핵", buy:70, sell:35 },
   wolf_pelt: { name:"늑대 가죽", buy:130, sell:65 },
   golem_shard: { name:"골렘 파편", buy:260, sell:130 },
-  dragon_scale: {name:"용의 비늘",buy:900,sell:450}
+  dragon_scale: {name:"용의 비늘",buy:900,sell:450},
+  dungeon_token: {name:"던전 인장",buy:1200,sell:600}
 };
 const pickaxes = {
   wood: { name:"나무 곡괭이", tier:0, recipe:{}, gold:0 },
@@ -83,15 +84,19 @@ app.use(express.static("dist"));
 function send(socket, payload) { if (socket.readyState === 1) socket.send(JSON.stringify(payload)); }
 function broadcast(payload) { for (const client of wss.clients) send(client,payload); }
 function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
+function partyFor(player){return player.partyId?parties.get(player.partyId):null;}
+function publicParty(p){return {id:p.id,leaderId:p.leaderId,members:p.members.map(id=>({id,name:players.get(id)?.name||"오프라인"}))};}
+function spawnDungeonWave(partyId){monsters.push({id:"dungeon-"+partyId+"-a",type:"dungeonMob",name:"지하 감시병",level:9,x:47,z:50,maxHp:220,hp:220,reward:0,drop:"dungeon_token",dropChance:0,respawnMs:0,respawnAt:0,dungeon:true,partyId},{id:"dungeon-"+partyId+"-b",type:"dungeonMob",name:"지하 감시병",level:9,x:54,z:53,maxHp:220,hp:220,reward:0,drop:"dungeon_token",dropChance:0,respawnMs:0,respawnAt:0,dungeon:true,partyId});}
+function spawnDungeonBoss(partyId){monsters.push({id:"dungeon-"+partyId+"-boss",type:"dungeonBoss",name:"심연의 파수꾼",level:15,x:51,z:61,maxHp:2200,hp:2200,reward:0,drop:"dungeon_token",dropChance:0,respawnMs:0,respawnAt:0,dungeon:true,partyId,lastHit:0,phase:1});}
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills,classId,armor})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0,classId,armor}));
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills,classId,armor,partyId})=>({id,name,x,z,gold,inventory,pickaxe,weapon,weaponLevel,hp,maxHp,kills:kills||0,classId,armor,partyId}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
   const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
   const now=Date.now();
-  for(const m of monsters)if(m.hp<=0&&now>=m.respawnAt){m.hp=m.maxHp;}
-  const publicMonsters=monsters.map(({id,type,name,level,x,z,maxHp,hp})=>({id,type,name,level,x,z,maxHp,hp,alive:hp>0}));
-  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes,weapons,classes,armors});
+  for(const m of monsters)if(!m.dungeon&&m.hp<=0&&now>=m.respawnAt){m.hp=m.maxHp;}
+  const publicMonsters=monsters.map(({id,type,name,level,x,z,maxHp,hp,phase,dungeon:inDungeon})=>({id,type,name,level,x,z,maxHp,hp,phase,dungeon:!!inDungeon,alive:hp>0}));
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,monsters:publicMonsters,catalog,pickaxes,weapons,classes,armors,parties:[...parties.values()].map(publicParty),invitations:[...invitations.values()].filter(v=>players.has(v.to)).map(v=>({from:v.fromName})),dungeon:{active:dungeon.active,floor:dungeon.floor}});
 }
 function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
 wss.on("connection",(socket)=>{

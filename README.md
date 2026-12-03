@@ -2,9 +2,14 @@
 
 3D browser MMORPG prototype with real-time multiplayer.
 
-## Stack
-- Three.js + Vite client
-- Node.js + Express + WebSocket server
+## Alpha 0.3 features
+- Three.js 3D frontier village and multiplayer movement
+- Nickname entry, world chat, online count and gold leaderboard
+- Mine: copper, iron, gold ore and crystal gathering; nodes regenerate after 12 seconds
+- NPC shop: buy and sell gathered materials in quantities from 1 to 99
+- Player marketplace: list items, cancel your own listings, buy other players' listings
+- Marketplace limits: up to 5 active listings per player; listing prices are capped at 100,000G
+- Game currency is virtual only
 
 ## Run locally
 1. Install Node.js 20+
@@ -12,4 +17,5 @@
 3. Run `npm run dev`
 4. Open the Vite URL shown in the terminal.
 
-The first alpha includes a 3D frontier village, nickname entry, multiplayer movement, world chat, online count, and a live gold leaderboard. Game currency is virtual only.
+## Current prototype limitations
+Player gold, inventory, and market listings are held in server memory and reset when the server restarts. Listings are removed when their seller disconnects. A persistent database and account system are future work.

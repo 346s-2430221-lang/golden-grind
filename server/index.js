@@ -106,10 +106,12 @@ wss.on("connection",(socket)=>{
     if(!data||typeof data.type!=="string")return;
     if(data.type==="join"&&!player){
       const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
-      const classId=classes[data.classId]?data.classId:"warrior";const chosen=classes[classId];
-      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",weapon:"wood_sword",weaponLevel:0,classId,armor:"cloth",hp:chosen.maxHp,maxHp:chosen.maxHp,socket,lastMine:0,lastAttack:0,lastMonsterHit:0,kills:0};
-      players.set(id,player); send(socket,{type:"welcome",id});
-      broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
+      const saveKey=name.toLocaleLowerCase("ko-KR");const prior=savedCharacters[saveKey];
+      const classId=prior&&classes[prior.classId]?prior.classId:(classes[data.classId]?data.classId:"warrior");const chosen=classes[classId];
+      player={id,name,saveKey,x:0,z:0,gold:prior?.gold??100,inventory:prior?.inventory||{},pickaxe:prior?.pickaxe||"wood",weapon:prior?.weapon||"wood_sword",weaponLevel:prior?.weaponLevel||0,classId,armor:prior?.armor||"cloth",hp:prior?.hp??chosen.maxHp,maxHp:prior?.maxHp??chosen.maxHp,socket,lastMine:0,lastAttack:0,lastMonsterHit:0,kills:prior?.kills||0,partyId:null};
+      player.maxHp=chosen.maxHp+(armors[player.armor]?.defense||0)*2;player.hp=Math.min(player.hp,player.maxHp);
+      players.set(id,player); send(socket,{type:"welcome",id,restored:!!prior});
+      broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`});tell(player,prior?"저장된 캐릭터를 불러왔어!":"새 캐릭터가 생성됐어. 닉네임으로 저장돼.");snapshot();scheduleSave();return;
     }
     if(!player)return;
     if(data.type==="move"){

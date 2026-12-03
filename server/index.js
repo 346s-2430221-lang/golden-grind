@@ -15,13 +15,19 @@ const catalog = {
   gold: { name: "금 광석", buy: 110, sell: 55 },
   crystal: { name: "수정", buy: 240, sell: 120 }
 };
+const pickaxes = {
+  wood: { name:"나무 곡괭이", tier:0, recipe:{}, gold:0 },
+  copper: { name:"구리 곡괭이", tier:1, recipe:{copper:12}, gold:80 },
+  iron: { name:"철 곡괭이", tier:2, recipe:{iron:10,copper:8}, gold:180 },
+  gold: { name:"금 곡괭이", tier:3, recipe:{gold:8,iron:12}, gold:400 }
+};
 const nodes = [
-  { id:"c1", type:"copper", x:-18, z:-3, readyAt:0 },
-  { id:"c2", type:"copper", x:-22, z:3, readyAt:0 },
-  { id:"i1", type:"iron", x:-27, z:-2, readyAt:0 },
-  { id:"i2", type:"iron", x:-31, z:4, readyAt:0 },
-  { id:"g1", type:"gold", x:-36, z:0, readyAt:0 },
-  { id:"x1", type:"crystal", x:-41, z:3, readyAt:0 }
+  { id:"c1", type:"copper", x:-18, z:-3, requiredPickaxe:"wood", readyAt:0 },
+  { id:"c2", type:"copper", x:-22, z:3, requiredPickaxe:"wood", readyAt:0 },
+  { id:"i1", type:"iron", x:-27, z:-2, requiredPickaxe:"copper", readyAt:0 },
+  { id:"i2", type:"iron", x:-31, z:4, requiredPickaxe:"copper", readyAt:0 },
+  { id:"g1", type:"gold", x:-36, z:0, requiredPickaxe:"iron", readyAt:0 },
+  { id:"x1", type:"crystal", x:-41, z:3, requiredPickaxe:"gold", readyAt:0 }
 ];
 app.get("/health", (_req, res) => res.json({ ok:true, service:"golden-grind", online:players.size, listings:listings.size }));
 app.use(express.static("dist"));
@@ -30,10 +36,10 @@ function broadcast(payload) { for (const client of wss.clients) send(client,payl
 function tell(player, text, ok=true) { send(player.socket,{type:"result",text,ok}); }
 function distance(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function snapshot() {
-  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory})=>({id,name,x,z,gold,inventory}));
+  const publicPlayers=[...players.values()].map(({id,name,x,z,gold,inventory,pickaxe})=>({id,name,x,z,gold,inventory,pickaxe}));
   const publicListings=[...listings.values()].map(({id,sellerId,sellerName,item,qty,price,createdAt})=>({id,sellerId,sellerName,item,qty,price,createdAt,itemName:catalog[item].name}));
-  const publicNodes=nodes.map(({id,type,x,z,readyAt})=>({id,type,x,z,ready:Date.now()>=readyAt}));
-  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,catalog});
+  const publicNodes=nodes.map(({id,type,x,z,readyAt,requiredPickaxe})=>({id,type,x,z,readyAt,requiredPickaxe,ready:Date.now()>=readyAt}));
+  broadcast({type:"state",players:publicPlayers,listings:publicListings,nodes:publicNodes,catalog,pickaxes});
 }
 function addItem(player,item,qty) { player.inventory[item]=(player.inventory[item]||0)+qty; }
 wss.on("connection",(socket)=>{
@@ -43,7 +49,7 @@ wss.on("connection",(socket)=>{
     if(!data||typeof data.type!=="string")return;
     if(data.type==="join"&&!player){
       const name=String(data.name||"모험가").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,16)||"모험가";
-      player={id,name,x:0,z:0,gold:100,inventory:{},socket,lastMine:0};
+      player={id,name,x:0,z:0,gold:100,inventory:{},pickaxe:"wood",socket,lastMine:0};
       players.set(id,player); send(socket,{type:"welcome",id});
       broadcast({type:"notice",text:`${name}님이 월드에 입장했습니다.`}); snapshot(); return;
     }
@@ -61,6 +67,7 @@ wss.on("connection",(socket)=>{
       if(now-player.lastMine<900){tell(player,"잠깐만! 채집은 조금 기다려야 해.",false);return}
       const node=nodes.find(n=>n.id===data.nodeId);
       if(!node||distance(player,node)>5){tell(player,"광맥 가까이에서 채집해야 해.",false);return}
+      if((pickaxes[player.pickaxe]?.tier??0)<(pickaxes[node.requiredPickaxe]?.tier??0)){tell(player,pickaxes[node.requiredPickaxe].name+" 이상이 필요해!",false);return}
       if(now<node.readyAt){tell(player,"이 광맥은 아직 다시 생성되지 않았어.",false);return}
       const qty=node.type==="copper"?2:1;
       addItem(player,node.type,qty); player.lastMine=now; node.readyAt=now+12000;
@@ -79,6 +86,16 @@ wss.on("connection",(socket)=>{
         player.inventory[item]-=qty;player.gold+=entry.sell*qty;tell(player,`${entry.name} ${qty}개 판매 완료!`);
       }else return;
       snapshot();
+    }
+    if(data.type==="craftPickaxe"){
+      if(Math.hypot(player.x,player.z-8)>6){tell(player,"대장간 가까이에서 곡괭이를 제작해야 해.",false);return}
+      const pickId=String(data.pickaxe||"");const recipe=pickaxes[pickId];const current=pickaxes[player.pickaxe];
+      if(!recipe||pickId==="wood"||!current||recipe.tier!==current.tier+1){tell(player,"현재 곡괭이 다음 단계만 제작할 수 있어.",false);return}
+      if(player.gold<recipe.gold){tell(player,"골드가 부족해!",false);return}
+      for(const [material,amount] of Object.entries(recipe.recipe)){if((player.inventory[material]||0)<amount){tell(player,catalog[material].name+" "+amount+"개가 필요해.",false);return}}
+      for(const [material,amount] of Object.entries(recipe.recipe))player.inventory[material]-=amount;
+      player.gold-=recipe.gold;player.pickaxe=pickId;
+      tell(player,recipe.name+" 제작 완료! 더 높은 등급의 광맥을 캘 수 있어.");snapshot();
     }
     if(data.type==="list"){
       const item=String(data.item||"");const qty=Math.floor(Number(data.qty));const price=Math.floor(Number(data.price));
